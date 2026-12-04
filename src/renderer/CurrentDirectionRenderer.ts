@@ -51,9 +51,14 @@ export class CurrentDirectionRenderer {
             this.arrowElement!.attr({ visibility: "visible" });
             this.centerElement!.attr({ visibility: "hidden" });
 
-            this.arrowElement!.animate(700, 0, 'now')
-                .transform({ rotate: drawDirection, originX: this.roseCenter.x, originY: this.roseCenter.y})
-                .ease('<>');
+            const transform = { rotate: drawDirection, originX: this.roseCenter.x, originY: this.roseCenter.y };
+            if (this.config.disableAnimations) {
+                this.arrowElement!.transform(transform);
+            } else {
+                this.arrowElement!.animate(700, 0, 'now')
+                    .transform(transform)
+                    .ease('<>');
+            }
         }
     }
 
