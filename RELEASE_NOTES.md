@@ -1,3 +1,11 @@
+### Unreleased
+
+Features:
+- New root option `language` (`en` default, `es`) for the Beaufort scale texts. Languages are added in `src/i18n/BeaufortTranslations.ts`.
+- When the Beaufort speed ranges are used, hovering over a bar segment shows a tooltip with the Beaufort number, name and speed range (and the percentage when present). Clicking a segment opens a popup with the speed (also in knots), the sea state and the effects on land.
+- When `language` is set, the dates and times of the text blocks are formatted in that language.
+- `output_speed_unit_label` supports line breaks (`\n`). The Spanish default label uses this.
+
 ### 2.8.0
 
 Features:

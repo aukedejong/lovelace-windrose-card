@@ -1,3 +1,4 @@
+import {BeaufortTranslations} from "../i18n/BeaufortTranslations";
 import { GlobalConfig } from "./GlobalConfig";
 import { CardConfig } from "../card/CardConfig";
 import { CardColors } from "./CardColors";
@@ -24,6 +25,9 @@ export class CardConfigWrapper {
     activePeriod: Period;
     buttonsConfig: ButtonsConfig | undefined;
     refreshInterval: number;
+    language: string;
+    /** The language when set in the card config, undefined when the Home Assistant language should be used. */
+    explicitLanguage: string | undefined;
     windDirectionEntity: WindDirectionEntity;
     windspeedEntities: WindSpeedEntity[];
     windspeedBarLocation: string;
@@ -135,6 +139,8 @@ export class CardConfigWrapper {
         this.buttonsConfig = ButtonsConfig.fromConfig(cardConfig.buttons_config, this.windspeedBarLocation);
         this.activePeriod = Period.determineActivePeriod(this.dataPeriod, this.buttonsConfig);
         this.refreshInterval = this.checkRefreshInterval();
+        this.language = this.checkLanguage();
+        this.explicitLanguage = this.cardConfig.language ?? undefined;
         this.windDirectionEntity = WindDirectionEntity.fromConfig(cardConfig.wind_direction_entity);
         this.windspeedEntities = this.checkWindspeedEntities();
         this.roseConfig = RoseConfig.fromConfig(cardConfig.rose_config);
@@ -159,6 +165,18 @@ export class CardConfigWrapper {
             return 0;
         }
         return this.windspeedEntities.length;
+    }
+
+    private checkLanguage(): string {
+        const language = this.cardConfig.language;
+        if (language === undefined || language === null) {
+            return BeaufortTranslations.defaultLanguage;
+        }
+        if (!BeaufortTranslations.isSupported(language)) {
+            throw new Error('WindRoseCard: Invalid language "' + language + '", supported languages: '
+                + BeaufortTranslations.supportedLanguages().join(', ') + '.');
+        }
+        return language;
     }
 
     private checkRefreshInterval(): number {

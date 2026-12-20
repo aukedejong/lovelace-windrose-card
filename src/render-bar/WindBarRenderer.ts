@@ -15,6 +15,9 @@ import {DimensionCalculator} from "../dimensions/DimensionCalculator";
 import {Log2} from "../util/Log2";
 import {CircleCoordinate} from "../renderer/CircleCoordinate";
 import {Coordinate} from "../renderer/Coordinate";
+import {BeaufortTranslations} from "../i18n/BeaufortTranslations";
+import {SpeedUnits} from "../converter/SpeedUnits";
+import {BeaufortPopup} from "./BeaufortPopup";
 
 export class WindBarRenderer {
 
@@ -28,6 +31,7 @@ export class WindBarRenderer {
 
     private readonly svgUtil!: SvgUtil;
     private readonly outputSpeedUnitLabel: string;
+    private readonly outputSpeedUnit: SpeedUnit;
     private speedRanges: SpeedRange[] = [];
     private readonly barWidth: number;
     private readonly barHeight: number;
@@ -52,10 +56,11 @@ export class WindBarRenderer {
         this.barLabelTextSize = this.windSpeedEntityConfig.barLabelTextSize;
         this.barSpeedTextSize = this.windSpeedEntityConfig.barSpeedTextSize;
         this.svgUtil = svgUtil;
+        this.outputSpeedUnit = outputSpeedUnit;
         if (this.windSpeedEntityConfig.outputSpeedUnitLabel) {
             this.outputSpeedUnitLabel = this.windSpeedEntityConfig.outputSpeedUnitLabel;
         } else if (this.windSpeedEntityConfig.speedRangeBeaufort) {
-            this.outputSpeedUnitLabel = 'Beaufort';
+            this.outputSpeedUnitLabel = BeaufortTranslations.get(config.language).label;
         } else {
             this.outputSpeedUnitLabel = outputSpeedUnit.name;
         }
@@ -154,14 +159,20 @@ export class WindBarRenderer {
             const percText = `${Math.round(percentages[index])}%`;
             const percentageTextColor = this.getPercentageTextColor(this.cardColors.barPercentages, this.speedRanges[index].color);
             const percLength = this.svgUtil.getTextLength(percText, this.windSpeedEntityConfig.barPercentageTextSize)
-            if (percentages[index] > 0 && segmentPosition.length < percLength) {
-                let tooltipCenter = this.determineTooltipPositionBottomBar(startX, endX, (percLength + 20) / 2, segmentPosition.center);
-                const tooltip = this.svgUtil.drawTooltip(tooltipCenter, y - ((this.windSpeedEntityConfig.barPercentageTextSize + 10) / 2) - 10, percLength + 20, percText, this.speedRanges[index].color, percentageTextColor, this.windSpeedEntityConfig.barPercentageTextSize);
-                const dot = this.svgUtil.drawCircle(new CircleCoordinate(new Coordinate(segmentPosition.center, percLabelY - 2), 4))
-                    .attr({ 'pointer-events': 'none', fill: percentageTextColor });
+            const percTooltip = percentages[index] > 0 && segmentPosition.length < percLength;
+            if (percTooltip || this.windSpeedEntityConfig.speedRangeBeaufort) {
+                const tooltipText = this.createTooltipText(index, percText);
+                const tooltipLength = this.svgUtil.getTextLength(tooltipText, this.windSpeedEntityConfig.barPercentageTextSize);
+                let tooltipCenter = this.determineTooltipPositionBottomBar(startX, endX, (tooltipLength + 20) / 2, segmentPosition.center);
+                const tooltip = this.svgUtil.drawTooltip(tooltipCenter, y - ((this.windSpeedEntityConfig.barPercentageTextSize + 10) / 2) - 10, tooltipLength + 20, tooltipText, this.speedRanges[index].color, percentageTextColor, this.windSpeedEntityConfig.barPercentageTextSize);
                 this.setTooltipEvents(segment, tooltip);
-                this.eventSegmentsGroup.add(segment).add(dot);
-                renderTooltip = true;
+                this.eventSegmentsGroup.add(segment);
+                if (percTooltip) {
+                    const dot = this.svgUtil.drawCircle(new CircleCoordinate(new Coordinate(segmentPosition.center, percLabelY - 2), 4))
+                        .attr({ 'pointer-events': 'none', fill: percentageTextColor });
+                    this.eventSegmentsGroup.add(dot);
+                    renderTooltip = true;
+                }
             }
 
             //Speed labels
@@ -192,7 +203,7 @@ export class WindBarRenderer {
             this.windBarGroup.add(label);
         }
         //Unit label
-        const unitLabel = this.svgUtil.drawText2(lastSegment.end, labelUnitY , this.outputSpeedUnitLabel, TextAttributes.windBarAttribute(this.cardColors.barUnitName, this.barLabelTextSize, "auto", "end"));
+        const unitLabel = this.drawMultilineText(lastSegment.end, labelUnitY, this.outputSpeedUnitLabel, TextAttributes.windBarAttribute(this.cardColors.barUnitName, this.barLabelTextSize, "auto", "end"));
         this.windBarGroup.add(unitLabel);
 
         if (animate) {
@@ -236,15 +247,26 @@ export class WindBarRenderer {
             const percentageTextColor = this.getPercentageTextColor(this.cardColors.barPercentages, this.speedRanges[index].color);
             const percLength = this.svgUtil.getTextLength(percText, this.windSpeedEntityConfig.barPercentageTextSize);
 
-            if (percentages[index] > 0 && segmentPosition.length > -this.windSpeedEntityConfig.barPercentageTextSize) {
+            // The percentage is shown in a tooltip only when the segment is too short to show it as text.
+            const percTooltip = percentages[index] > 0 && segmentPosition.length > -this.windSpeedEntityConfig.barPercentageTextSize;
+            if (percTooltip || this.windSpeedEntityConfig.speedRangeBeaufort) {
 
+                const beaufort = this.windSpeedEntityConfig.speedRangeBeaufort;
+                const tooltipText = this.createTooltipText(index, percText);
+                const tooltipLength = beaufort ? this.svgUtil.getTextLength(tooltipText, this.windSpeedEntityConfig.barPercentageTextSize) : percLength;
                 const tooltipCenter = this.determineTooltipPositionRightBar(startY, endY, (this.windSpeedEntityConfig.barPercentageTextSize + 10) / 2, segmentPosition.center);
-                const tooltip = this.svgUtil.drawTooltip(x - ((percLength / 2) + 20), tooltipCenter, percLength + 10, percText, this.speedRanges[index].color, percentageTextColor, this.windSpeedEntityConfig.barPercentageTextSize);
-                const dot = this.svgUtil.drawCircle(new CircleCoordinate(new Coordinate(barCenterX, segmentPosition.center), 4))
-                    .attr({ 'pointer-events': 'none', fill: percentageTextColor });
+                // Beaufort tooltips are longer, so right align them against the bar.
+                const tooltipX = beaufort ? x - 10 - ((tooltipLength + 10) / 2) : x - ((percLength / 2) + 20);
+                const tooltip = this.svgUtil.drawTooltip(tooltipX, tooltipCenter, tooltipLength + 10, tooltipText, this.speedRanges[index].color, percentageTextColor, this.windSpeedEntityConfig.barPercentageTextSize);
                 this.setTooltipEvents(segment, tooltip);
-                this.eventSegmentsGroup.add(segment).add(dot);
-                renderTooltip = true;
+                this.makeBeaufortClickable(segment, index);
+                this.eventSegmentsGroup.add(segment);
+                if (percTooltip) {
+                    const dot = this.svgUtil.drawCircle(new CircleCoordinate(new Coordinate(barCenterX, segmentPosition.center), 4))
+                        .attr({ 'pointer-events': 'none', fill: percentageTextColor });
+                    this.eventSegmentsGroup.add(dot);
+                    renderTooltip = true;
+                }
             }
 
             //Speed labels
@@ -279,12 +301,70 @@ export class WindBarRenderer {
         }
 
         //Unit label
-        const unitLabel = this.svgUtil.drawText2(barCenterX, lastSegment.end - 15, this.outputSpeedUnitLabel, TextAttributes.windBarAttribute(this.cardColors.barUnitName, this.barLabelTextSize, "auto", "middle"))
+        const unitLabel = this.drawMultilineText(barCenterX, lastSegment.end - 15, this.outputSpeedUnitLabel, TextAttributes.windBarAttribute(this.cardColors.barUnitName, this.barLabelTextSize, "auto", "middle"))
         this.windBarGroup.add(unitLabel);
 
         if (animate) {
             this.windBarGroup.scale(0.001, 1, this.animationOrigin, 0);
         }
+    }
+
+    /**
+     * Draws text that may contain line breaks (\n). The last line is drawn at y, the other lines above it.
+     */
+    private drawMultilineText(x: number, y: number, text: string, attributes: TextAttributes): SVG.G {
+        const lines = text.split('\n');
+        const lineHeight = this.barLabelTextSize * 1.15;
+        const group = this.svgUtil.createGroup();
+        lines.forEach((line, i) => {
+            group.add(this.svgUtil.drawText2(x, y - (lines.length - 1 - i) * lineHeight, line, attributes));
+        });
+        return group;
+    }
+
+    /**
+     * Opens the Beaufort description popup when a segment is clicked.
+     */
+    private makeBeaufortClickable(segment: SVG.Element, index: number): void {
+        if (!this.windSpeedEntityConfig.speedRangeBeaufort) {
+            return;
+        }
+        segment.css('cursor', 'pointer');
+        segment.click(() => {
+            const speedText = this.formatSpeedRange(this.speedRanges[index]);
+            BeaufortPopup.show(segment.node, index, this.speedRanges[index].color, this.config.language, speedText);
+        });
+    }
+
+    /**
+     * Text for the segment tooltip. For Beaufort ranges: index, name, speed range and percentage.
+     */
+    private createTooltipText(index: number, percText: string): string {
+        if (!this.windSpeedEntityConfig.speedRangeBeaufort) {
+            return percText;
+        }
+        const names = BeaufortTranslations.get(this.config.language).names;
+        const parts = [index + '', names[index] ?? ''];
+        const range = this.formatSpeedRange(this.speedRanges[index]);
+        if (range) {
+            parts.push(range);
+        }
+        parts.push(percText);
+        return parts.filter(part => part !== '').join(' \u00b7 ');
+    }
+
+    private formatSpeedRange(speedRange: SpeedRange): string {
+        if (this.outputSpeedUnit === SpeedUnits.bft) {
+            return '';
+        }
+        const unit = this.outputSpeedUnit.name;
+        const integers = Number.isInteger(speedRange.minSpeed) && Number.isInteger(speedRange.maxSpeed);
+        if (speedRange.maxSpeed === -1) {
+            return `${speedRange.minSpeed}+ ${unit}`;
+        } else if (integers) {
+            return `${speedRange.minSpeed}\u2013${speedRange.maxSpeed - 1} ${unit}`;
+        }
+        return `${speedRange.minSpeed}\u2013${speedRange.maxSpeed} ${unit}`;
     }
 
     moveEventSegmentsToFront() {
