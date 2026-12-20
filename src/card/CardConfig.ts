@@ -20,6 +20,7 @@ export interface CardConfig {
     buttons_config: CardConfigButtonsConfig;
 
     refresh_interval: number;
+    language?: string;
     wind_direction_entity: CardConfigWindDirectionEntity;
     windspeed_entities: CardConfigWindSpeedEntity[];
     disable_animations: boolean;

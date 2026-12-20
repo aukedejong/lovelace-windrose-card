@@ -111,7 +111,11 @@ export class WindRoseCard extends LitElement {
         this.log.method('refreshCardConfig');
         try {
             this.entityChecker.checkEntities(this.cardConfig, this._hass);
-            let dateTimeFormatter = new DateTimeFormatter(this._hass.locale, this._hass.config.time_zone)
+            // When the card option language is set, format dates and times in that language.
+            const locale = this.cardConfig.explicitLanguage
+                ? {...this._hass.locale, language: this.cardConfig.explicitLanguage, date_format: 'language', time_format: 'language'}
+                : this._hass.locale;
+            let dateTimeFormatter = new DateTimeFormatter(locale as typeof this._hass.locale, this._hass.config.time_zone)
             this.measurementProvider = new HAMeasurementProvider(new HAWebservice(this._hass), dateTimeFormatter, this.cardConfig);
             this.windRoseDirigent.init(this.cardConfig, this.measurementProvider, this.entityStateProcessor, dateTimeFormatter, this._hass);
             this.entityStateProcessor.init(this.cardConfig)
