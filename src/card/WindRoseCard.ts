@@ -204,7 +204,7 @@ export class WindRoseCard extends LitElement {
                     this.cardConfig.buttonsConfig?.disablePeriodSelectors();
                     button.baseConfig.active = true;
                     if (!button.paused) {
-                        this.cardConfig.activePeriod = button.getFirstPeriod();
+                        this.cardConfig.activePeriod = button.getFirstPeriod(this.cardConfig.activePeriod);
                     }
                     button.paused = false;
                     this.refreshMeasurementsPlay(button);
@@ -345,8 +345,16 @@ export class WindRoseCard extends LitElement {
         };
     }
 
+    private restoreLiveStates(): void {
+        if (this.entityStateProcessor.isHistoryMode()) {
+            this.entityStateProcessor.setHistoryMode(false);
+            this.entityStateProcessor.updateHass(this._hass);
+        }
+    }
+
     refreshMeasurements(animate: boolean): void {
         this.log.method('refreshMeasurements');
+        this.restoreLiveStates();
         this.errorMessage = '';
         this.windRoseDirigent.refreshData().then((measurementHolder: MeasurementHolder) => {
             this.log.debug('refreshData() ready, requesting update.');
@@ -357,8 +365,21 @@ export class WindRoseCard extends LitElement {
         });
     }
 
+    /** Show the arrow, current speed and corner values as they were at the end of the frame being played. */
+    private loadHistoryStates(): Promise<void> {
+        const time = new Date(Math.min(this.cardConfig.activePeriod.endTime.getTime(), Date.now()));
+        this.entityStateProcessor.setHistoryMode(true);
+        return new HAWebservice(this._hass)
+            .getStatesAt(time, this.entityStateProcessor.getHistoryEntities())
+            .then(states => this.entityStateProcessor.applyHistoricStates(states))
+            .catch(error => this.log.warn('Loading history states failed', error));
+    }
+
     refreshMeasurementsPlay(playButton: PeriodShiftPlayButton): void {
-        this.windRoseDirigent.refreshData().then((measurementHolder: MeasurementHolder) => {
+        const historyStates: Promise<void> = playButton.followHistory
+            ? this.loadHistoryStates()
+            : Promise.resolve();
+        Promise.all([this.windRoseDirigent.refreshData(), historyStates]).then(([measurementHolder]) => {
             this.log.debug('refreshData() ready requesting update.');
             this.windRoseDirigent.renderGraphs(false);
             this.windRoseDirigent.updateStateRender();
@@ -366,11 +387,13 @@ export class WindRoseCard extends LitElement {
             this.requestUpdate();
             setTimeout(() => {
                 const moved = this.cardConfig.activePeriod.movePeriod(playButton.stepPeriod);
-                if (playButton.baseConfig.active && moved && this.cardConfig.activePeriod.endTime <= playButton.period.endTime) {
+                if (playButton.baseConfig.active && moved && this.cardConfig.activePeriod.endTime <= playButton.getLimitEnd()) {
                     this.refreshMeasurementsPlay(playButton);
                 } else if (playButton.baseConfig.active) {
                     playButton.paused = false;
                     playButton.baseConfig.active = false;
+                    this.restoreLiveStates();
+                    this.windRoseDirigent.updateStateRender();
                     this.requestUpdate();
                 }
             }, playButton.delay);

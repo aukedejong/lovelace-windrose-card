@@ -111,7 +111,23 @@ export class TemplateParser {
         }
     }
 
+    /** Shown instead of a value when there is no data (empty period, unknown entity state). */
+    static readonly NO_DATA = '--';
+
+    private static isNoData(value: string | number | undefined): boolean {
+        if (value === undefined || value === null) {
+            return true;
+        }
+        if (typeof value === 'number') {
+            return !isFinite(value);
+        }
+        return /undefined|NaN|Infinity/.test(value);
+    }
+
     public addOrUpdateValue(name: string, value: string | number) {
+        if (TemplateParser.isNoData(value)) {
+            value = TemplateParser.NO_DATA;
+        }
         const templateValue = this.templateValues.find((value) => value.name === name);
         if (templateValue) {
             templateValue.value = value + '';
@@ -124,10 +140,10 @@ export class TemplateParser {
         this.templateValues.forEach(templateValue => {
             template = template.replace(templateValue.matchValue(), templateValue.value);
         });
-        // Removed left over placeholders.
+        // Left over placeholders have no data, show -- instead.
         const matches = Array.from(template.matchAll(/\$\{([^}]+)\}/g), m => m[0]);
         for (let placeholder of matches) {
-            template = template.replace(placeholder, '');
+            template = template.replace(placeholder, TemplateParser.NO_DATA);
         }
         return template;
     }

@@ -24,6 +24,7 @@ export class EntityStatesProcessor {
     private cornerBottomLeftState!: EntityState;
     private cornerBottomRightState!: EntityState;
 
+    private historyMode = false;
     private entityStates: EntityState[] = [];
     private cornerInfoStates: EntityState[] = [];
     private textBlockStates: EntityState[] = [];
@@ -72,7 +73,7 @@ export class EntityStatesProcessor {
     }
 
     private procesState(hass: HomeAssistant, entityState: EntityState) {
-        if (entityState.entity === undefined || !entityState.active) {
+        if (this.historyMode || entityState.entity === undefined || !entityState.active) {
             return;
         }
         let newState;
@@ -85,6 +86,40 @@ export class EntityStatesProcessor {
             entityState.updated = true;
             entityState.state = newState;
         }
+    }
+
+    /** While on, live HA states are ignored so historic values (play button) stay visible. */
+    setHistoryMode(on: boolean): void {
+        this.historyMode = on;
+    }
+
+    isHistoryMode(): boolean {
+        return this.historyMode;
+    }
+
+    /** Entities whose displayed current value can follow the history: arrow, current speeds and corner values. */
+    getHistoryEntities(): string[] {
+        const tracked = [this.windDirectionState].concat(this.windSpeedStates).concat(this.cornerInfoStates);
+        const entities = tracked.filter(state => state.active && state.entity !== undefined).map(state => state.entity!);
+        return Array.from(new Set(entities));
+    }
+
+    applyHistoricStates(states: Record<string, { state: string; attributes: Record<string, any> }>): void {
+        const tracked = [this.windDirectionState].concat(this.windSpeedStates).concat(this.cornerInfoStates);
+        tracked.forEach(entityState => {
+            if (!entityState.active || entityState.entity === undefined) {
+                return;
+            }
+            // No history for this moment: show no data instead of a stale value.
+            const historic = states[entityState.entity];
+            const newState = historic
+                ? (entityState.attribute ? historic.attributes[entityState.attribute] : historic.state)
+                : undefined;
+            if (entityState.state != newState) {
+                entityState.updated = true;
+                entityState.state = newState;
+            }
+        });
     }
 
     hasUpdates(): boolean {

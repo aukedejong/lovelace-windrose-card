@@ -19,4 +19,6 @@ export interface CardConfigButton extends CardConfigDataPeriod {
     step_period: string;
     window_period: string;
     delay: number;
+    from_active_period?: boolean;
+    follow_history?: boolean;
 }

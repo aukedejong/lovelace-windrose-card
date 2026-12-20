@@ -245,6 +245,8 @@ There are no animations used for the transition.
 | step_period                | string [(period code)](#Period-code-explained) |         |    x     | Period to move for the next frame.                                               |
 | window_period              | string [(period code)](#Period-code-explained) |         |    x     | The window period used for the windrose calculation                              |
 | delay                      |                     number                     |         |    x     | Delay between frames, this is without the calculation time needed for the frame. |
+| from_active_period         |                    boolean                     |  false  |    -     | Play over the period that is currently selected (for example the period selector button that is active) instead of a fixed period. The data period properties are not needed then, and `step_period` and `window_period` become optional: when left out, the selected period is played in about 48 frames, with a window as long as the step. |
+| follow_history             |                    boolean                     |  false  |    -     | While playing, the current wind direction arrow, the current speed indicator and the corner info values show the entity states as they were at the end of each frame, instead of the live states. Live states are shown again when the playback ends or another button is used. When there is no history for a moment, `--` is shown (corner values) or the arrow is hidden. |
 
 
 ```yaml
@@ -258,6 +260,24 @@ buttons_config:
       delay: 50
       use_statistics: true
       statistics_period: hour
+ ```
+
+Example that plays the selected period, including the arrow and corner values:
+
+```yaml
+buttons_config:
+  buttons:
+    - type: period_selector
+      preset_period: today
+      button_text: Today
+    - type: period_selector
+      period_back: -7d
+      button_text: 7 days
+    - type: period_shift_play
+      button_text: Play
+      from_active_period: true
+      follow_history: true
+      delay: 500
  ```
 
 #### Button type windrose_speed_selector
@@ -713,6 +733,8 @@ Values table below: ```${match-count}```
 For entity state: ```${sensor.windspeed}```
 
 For entity attribute: ```${sensor.windspeed.unit_of_measurement}```
+
+When a value has no data (for example an empty period or an entity without a state), `--` is shown instead. The same goes for the corner info values.
 
 Html and styling is supported in the text. A HTML table is used in the example below.
 To prevent HA from reformating your config, use |-
