@@ -3,7 +3,7 @@
 Features:
 - Play button: new option `from_active_period` to play the currently selected period, with `step_period` and `window_period` optional (about 48 frames, window as long as the step).
 - Play button: new option `follow_history`, the current wind direction arrow, current speed indicator and corner values follow the played frame instead of showing live states.
-- Text blocks and center circle show `--` for values without data, instead of an empty text, `NaN`, `Infinity` or `undefined`.
+- Text blocks, center circle and corner info values show `--` for values without data, instead of an empty text, `NaN`, `Infinity` or `undefined`.
 
 ### 2.8.0
 

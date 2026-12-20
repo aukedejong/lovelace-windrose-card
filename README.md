@@ -246,7 +246,7 @@ There are no animations used for the transition.
 | window_period              | string [(period code)](#Period-code-explained) |         |    x     | The window period used for the windrose calculation                              |
 | delay                      |                     number                     |         |    x     | Delay between frames, this is without the calculation time needed for the frame. |
 | from_active_period         |                    boolean                     |  false  |    -     | Play over the period that is currently selected (for example the period selector button that is active) instead of a fixed period. The data period properties are not needed then, and `step_period` and `window_period` become optional: when left out, the selected period is played in about 48 frames, with a window as long as the step. |
-| follow_history             |                    boolean                     |  false  |    -     | While playing, the current wind direction arrow, the current speed indicator and the corner info values show the entity states as they were at the end of each frame, instead of the live states. Live states are shown again when the playback ends or another button is used. When there is no history for a moment, the previous value stays. |
+| follow_history             |                    boolean                     |  false  |    -     | While playing, the current wind direction arrow, the current speed indicator and the corner info values show the entity states as they were at the end of each frame, instead of the live states. Live states are shown again when the playback ends or another button is used. When there is no history for a moment, `--` is shown (corner values) or the arrow is hidden. |
 
 
 ```yaml
@@ -734,7 +734,7 @@ For entity state: ```${sensor.windspeed}```
 
 For entity attribute: ```${sensor.windspeed.unit_of_measurement}```
 
-When a value has no data (for example an empty period or an entity without a state), `--` is shown instead.
+When a value has no data (for example an empty period or an entity without a state), `--` is shown instead. The same goes for the corner info values.
 
 Html and styling is supported in the text. A HTML table is used in the example below.
 To prevent HA from reformating your config, use |-

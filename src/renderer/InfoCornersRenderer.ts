@@ -140,6 +140,10 @@ export class InfoCornersRenderer {
         if (entityState === undefined || entityState === null) {
             return "";
         }
+        const state = entityState.state;
+        if (state === undefined || state === null || state === '' || state === 'unknown' || state === 'unavailable') {
+            return "--";
+        }
         let stateValue = converter(entityState.state);
         if (!isNaN(stateValue!) && !isNaN(config.precision!)) {
             stateValue = '' + this.round(+stateValue!, config.precision);

@@ -107,12 +107,15 @@ export class EntityStatesProcessor {
     applyHistoricStates(states: Record<string, { state: string; attributes: Record<string, any> }>): void {
         const tracked = [this.windDirectionState].concat(this.windSpeedStates).concat(this.cornerInfoStates);
         tracked.forEach(entityState => {
-            if (!entityState.active || entityState.entity === undefined || !states[entityState.entity]) {
+            if (!entityState.active || entityState.entity === undefined) {
                 return;
             }
+            // No history for this moment: show no data instead of a stale value.
             const historic = states[entityState.entity];
-            const newState = entityState.attribute ? historic.attributes[entityState.attribute] : historic.state;
-            if (newState !== undefined && entityState.state != newState) {
+            const newState = historic
+                ? (entityState.attribute ? historic.attributes[entityState.attribute] : historic.state)
+                : undefined;
+            if (entityState.state != newState) {
                 entityState.updated = true;
                 entityState.state = newState;
             }
