@@ -5,6 +5,7 @@ export interface CardConfigDataPeriod {
     statistics_type: string;
 
     preset_period: string;
+    week_starts_on?: number;
 
     from_hour_of_day: number;
 

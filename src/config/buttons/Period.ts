@@ -22,7 +22,8 @@ export class Period {
         public fromPeriodAgo: string | undefined,
         public toPeriodAgo: string | undefined,
         public initStartTime: Date | undefined,
-        public initEndTime: Date | undefined) {
+        public initEndTime: Date | undefined,
+        public readonly weekStartsOn?: number) {
 
         this.calculateTimeRange();
     }
@@ -33,7 +34,7 @@ export class Period {
 
     clone(): Period {
         return new Period(this.type, this.useStatistics, this.statisticsPeriod, this.statisticsType, this.presetPeriod, this.periodBack, this.fromHourOfDay,
-            this.fromPeriodAgo, this.toPeriodAgo, this.initStartTime, this.initEndTime);
+            this.fromPeriodAgo, this.toPeriodAgo, this.initStartTime, this.initEndTime, this.weekStartsOn);
     }
 
     recalculateTimeRange(): void {
@@ -50,9 +51,16 @@ export class Period {
         if (this.fromPeriodAgo != null && this.toPeriodAgo != null) {
             this.startTime = PeriodCodeHelper.move(this.fromPeriodAgo, now);
             this.endTime = PeriodCodeHelper.move(this.toPeriodAgo, now);
+        } else {
+            this.calculatePresetOrLookback(now);
+        }
 
-        } else if (this.presetPeriod) {
-            [this.startTime, this.endTime] = PresetPeriodHelper.getPeriod(this.presetPeriod);
+        Log.info('Using time range for data query', this.startTime, this.endTime);
+    }
+
+    private calculatePresetOrLookback(now: Date): void {
+        if (this.presetPeriod) {
+            [this.startTime, this.endTime] = PresetPeriodHelper.getPeriod(this.presetPeriod, this.weekStartsOn);
 
         } else if (this.periodBack) {
             this.startTime = PeriodCodeHelper.move(this.periodBack, new Date(now));
@@ -68,8 +76,6 @@ export class Period {
         } else {
             throw new Error("No data period config option available.");
         }
-
-        Log.info('Using time range for data query', this.startTime, this.endTime);
     }
 
     movePeriod(period: string): boolean {
@@ -122,7 +128,7 @@ export class Period {
                 throw new Error('Multiple period types set, use one type: preset-period, period_back, from_hours_of_day, time window, or date options.')
             }
             return new Period(type, useStatistics, statsPeriod, statsType, config.preset_period, config.period_back, config.from_hour_of_day, config.from_period_ago,
-                config.to_period_ago, fromDate, toDate);
+                config.to_period_ago, fromDate, toDate, config.week_starts_on);
         }
         return undefined;
     }
